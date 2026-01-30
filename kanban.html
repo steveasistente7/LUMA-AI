@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablero Kanban de Steve 🤖</title>
+    <style>
+        :root {
+            --bg-color: #f4f4f9;
+            --card-bg: #ffffff;
+            --text-primary: #2c3e50;
+            --text-secondary: #666;
+            --border-radius: 8px;
+            --shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 0 10px;
+        }
+
+        h1 { margin: 0; font-size: 1.5em; }
+        
+        .stats {
+            display: flex;
+            gap: 20px;
+            font-size: 0.9em;
+        }
+        
+        .stat {
+            background: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+        }
+
+        .board {
+            display: flex;
+            gap: 15px;
+            overflow-x: auto;
+            padding-bottom: 20px;
+            min-height: 70vh;
+        }
+
+        .column {
+            background-color: #ecf0f1;
+            border-radius: var(--border-radius);
+            width: 280px;
+            min-width: 280px;
+            padding: 15px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .column h2 {
+            margin: 0 0 15px 0;
+            font-size: 1em;
+            border-bottom: 3px solid;
+            padding-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .column-count {
+            background: rgba(0,0,0,0.1);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.8em;
+        }
+
+        .cards-container {
+            flex: 1;
+            min-height: 100px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            cursor: grab;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+
+        .card.dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+        }
+
+        .card h3 {
+            margin: 0 0 5px 0;
+            font-size: 0.95em;
+            padding-right: 20px;
+        }
+
+        .card p {
+            margin: 0;
+            font-size: 0.85em;
+            color: var(--text-secondary);
+        }
+
+        .card .meta {
+            margin-top: 10px;
+            font-size: 0.75em;
+            color: #999;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card .deadline {
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .card .deadline.urgent {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .card .deadline.overdue {
+            background: #ffcdd2;
+            color: #b71c1c;
+            text-decoration: line-through;
+        }
+
+        .card-actions {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            display: none;
+        }
+
+        .card:hover .card-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .card-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1em;
+            opacity: 0.6;
+            transition: opacity 0.2s;
+        }
+
+        .card-btn:hover { opacity: 1; }
+
+        .add-card-btn {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+            background-color: transparent;
+            color: #666;
+            border: 2px dashed #bdc3c7;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: center;
+            font-size: 0.9em;
+            transition: all 0.2s;
+        }
+
+        .add-card-btn:hover {
+            background-color: rgba(52, 152, 219, 0.1);
+            border-color: #3498db;
+            color: #3498db;
+        }
+
+        /* Colores por columna */
+        #backlog h2 { border-color: #95a5a6; }
+        #todo h2 { border-color: #3498db; }
+        #inprogress h2 { border-color: #f1c40f; }
+        #blocked h2 { border-color: #e74c3c; }
+        #done h2 { border-color: #2ecc71; }
+
+        #backlog .add-card-btn:hover { border-color: #95a5a6; color: #95a5a6; }
+        #todo .add-card-btn:hover { border-color: #3498db; color: #3498db; }
+        #inprogress .add-card-btn:hover { border-color: #f1c40f; color: #f39c12; }
+        #blocked .add-card-btn:hover { border-color: #e74c3c; color: #e74c3c; }
+        #done .add-card-btn:hover { border-color: #2ecc71; color: #27ae60; }
+
+        .empty-state {
+            text-align: center;
+            color: #999;
+            font-size: 0.85em;
+            padding: 20px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Tablero Kanban de Steve 🤖</h1>
+        <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="board">
+        <!-- Backlog -->
+        <div class="column" id="backlog" data-status="backlog">
+            <h2>Backlog 📥 <span class="column-count">0</span></h2>
+            <div class="cards-container"></div>
+            <button class="add-card-btn" onclick="openAddCard('backlog')">+ Añadir tarea</button>
+        </div>
+
+        <!-- To Do -->
+        <div class="column" id="todo" data-status="todo">
+            <h2>To Do 📝 <span class="column-count">0</span></h2>
+            <div class="cards-container"></div>
+            <button class="add-card-btn" onclick="openAddCard('todo')">+ Añadir tarea</button>
+        </div>
+
+        <!-- In Progress -->
+        <div class="column" id="inprogress" data-status="inprogress">
+            <h2>In Progress 🔄 <span class="column-count">0</span></h2>
+            <div class="cards-container"></div>
+            <button class="add-card-btn" onclick="openAddCard('inprogress')">+ Añadir tarea</button>
+        </div>
+
+        <!-- Blocked -->
+        <div class="column" id="blocked" data-status="blocked">
+            <h2>Blocked ⛔ <span class="column-count">0</span></h2>
+            <div class="cards-container"></div>
+            <button class="add-card-btn" onclick="openAddCard('blocked')">+ Añadir tarea</button>
+        </div>
+
+        <!-- Done -->
+        <div class="column" id="done" data-status="done">
+            <h2>Done ✅ <span class="column-count">0</span></h2>
+            <div class="cards-container"></div>
+            <button class="add-card-btn" onclick="openAddCard('done')">+ Añadir tarea</button>
+        </div>
+    </div>
+
+    <script>
+        // ============= DATA MANAGEMENT =============
+        const STORAGE_KEY = 'steve_kanban_data';
+
+        function loadData() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                return JSON.parse(saved);
+            }
+            // Default data
+            return {
+                backlog: [
+                    { id: 1, title: 'Idea 1', description: 'Explorar nuevas ideas para Luma AI.', date: null, created: new Date().toISOString() }
+                ],
+                todo: [
+                    { id: 2, title: 'Procesar libros de ventas', description: 'Extraer actionable insights de los PDFs.', date: '2026-01-30', created: new Date().toISOString() }
+                ],
+                inprogress: [
+                    { id: 3, title: 'Lectura y extracción', description: 'Leyendo 100M Offers, 100M Leads, etc.', date: null, created: new Date().toISOString() }
+                ],
+                blocked: [],
+                done: [
+                    { id: 4, title: 'Configuración inicial', description: 'IDENTITY.md, USER.md, Telegram.', date: null, created: new Date().toISOString() }
+                ]
+            };
+        }
+
+        function saveData(data) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            updateStats(data);
+        }
+
+        // ============= CARD RENDERING =============
+        function renderCard(card, columnId) {
+            const today = new Date().toISOString().split('T')[0];
+            let deadlineClass = '';
+            let deadlineText = card.date || 'Sin fecha';
+
+            if (card.date) {
+                const daysUntil = Math.ceil((new Date(card.date) - new Date(today)) / (1000 * 60 * 60 * 24));
+                if (daysUntil < 0) {
+                    deadlineClass = 'overdue';
+                    deadlineText = `Vencido (${Math.abs(daysUntil)} días)`;
+                } else if (daysUntil <= 2) {
+                    deadlineClass = 'urgent';
+                    deadlineText = `En ${daysUntil} día(s)`;
+                } else {
+                    deadlineText = card.date;
+                }
+            }
+
+            return `
+                <div class="card" draggable="true" data-id="${card.id}" data-column="${columnId}">
+                    <div class="card-actions">
+                        <button class="card-btn" onclick="editCard(${card.id}, '${columnId}')" title="Editar">✏️</button>
+                        <button class="card-btn" onclick="deleteCard(${card.id}, '${columnId}')" title="Eliminar">🗑️</button>
+                    </div>
+                    <h3>${escapeHtml(card.title)}</h3>
+                    <p>${escapeHtml(card.description || '')}</p>
+                    <div class="meta">
+                        <span class="deadline ${deadlineClass}">${deadlineText}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderBoard(data) {
+            const columns = ['backlog', 'todo', 'inprogress', 'blocked', 'done'];
+            
+            columns.forEach(col => {
+                const container = document.querySelector(`#${col} .cards-container`);
+                const countEl = document.querySelector(`#${col} .column-count`);
+                
+                if (data[col] && data[col].length > 0) {
+                    container.innerHTML = data[col].map(card => renderCard(card, col)).join('');
+                    countEl.textContent = data[col].length;
+                } else {
+                    container.innerHTML = '<div class="empty-state">Sin tareas</div>';
+                    countEl.textContent = '0';
+                }
+            });
+
+            updateStats(data);
+            attachDragEvents();
+        }
+
+        // ============= ACTIONS =============
+        function openAddCard(columnId) {
+            const title = prompt('Título de la tarea:');
+            if (!title) return;
+            
+            const description = prompt('Descripción (opcional):') || '';
+            const date = prompt('Fecha límite (YYYY-MM-DD) o Enter para sin fecha:') || null;
+            
+            const data = loadData();
+            const newCard = {
+                id: Date.now(),
+                title,
+                description,
+                date,
+                created: new Date().toISOString()
+            };
+            
+            data[columnId].push(newCard);
+            saveData(data);
+            renderBoard(data);
+        }
+
+        function editCard(cardId, columnId) {
+            const data = loadData();
+            const card = data[columnId].find(c => c.id === cardId);
+            if (!card) return;
+            
+            const newTitle = prompt('Editar título:', card.title);
+            if (newTitle === null) return;
+            
+            const newDescription = prompt('Editar descripción:', card.description);
+            const newDate = prompt('Editar fecha (YYYY-MM-DD):', card.date || '');
+            
+            card.title = newTitle;
+            card.description = newDescription;
+            card.date = newDate || null;
+            
+            saveData(data);
+            renderBoard(data);
+        }
+
+        function deleteCard(cardId, columnId) {
+            if (!confirm('¿Eliminar esta tarea?')) return;
+            
+            const data = loadData();
+            data[columnId] = data[columnId].filter(c => c.id !== cardId);
+            saveData(data);
+            renderBoard(data);
+        }
+
+        // ============= DRAG & DROP =============
+        function attachDragEvents() {
+            const cards = document.querySelectorAll('.card');
+            const containers = document.querySelectorAll('.cards-container');
+            
+            cards.forEach(card => {
+                card.addEventListener('dragstart', () => {
+                    card.classList.add('dragging');
+                });
+                
+                card.addEventListener('dragend', () => {
+                    card.classList.remove('dragging');
+                });
+            });
+            
+            containers.forEach(container => {
+                container.addEventListener('dragover', e => {
+                    e.preventDefault();
+                    const afterElement = getDragAfterElement(container, e.clientY);
+                    const draggable = document.querySelector('.dragging');
+                    if (draggable) {
+                        if (afterElement == null) {
+                            container.appendChild(draggable);
+                        } else {
+                            container.insertBefore(draggable, afterElement);
+                        }
+                    }
+                });
+                
+                container.addEventListener('drop', () => {
+                    const data = loadData();
+                    const cardId = parseInt(document.querySelector('.dragging').dataset.id);
+                    const newColumn = container.parentElement.dataset.status;
+                    
+                    // Remove from old column
+                    Object.keys(data).forEach(col => {
+                        data[col] = data[col].filter(c => c.id !== cardId);
+                    });
+                    
+                    // Find card and add to new column
+                    const oldColumn = document.querySelector('.dragging').dataset.column;
+                    const card = eval('data.' + oldColumn + '.find(c => c.id === ' + cardId + ')') || 
+                                 (() => {
+                                     // Search all columns
+                                     for (let col in data) {
+                                         const found = data[col].find(c => c.id === cardId);
+                                         if (found) return found;
+                                     }
+                                     return null;
+                                 })();
+                    
+                    if (card) {
+                        data[newColumn].push(card);
+                    }
+                    
+                    saveData(data);
+                    renderBoard(data);
+                });
+            });
+        }
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.card:not(.dragging)')];
+            
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        // ============= STATS =============
+        function updateStats(data) {
+            const total = Object.values(data).reduce((sum, arr) => sum + arr.length, 0);
+            const done = data.done.length;
+            const progress = Math.round((done / total) * 100) || 0;
+            
+            document.getElementById('stats').innerHTML = `
+                <div class="stat">Total: ${total}</div>
+                <div class="stat">Done: ${done}</div>
+                <div class="stat">Progreso: ${progress}%</div>
+            `;
+        }
+
+        // ============= INIT =============
+        document.addEventListener('DOMContentLoaded', () => {
+            const data = loadData();
+            renderBoard(data);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧠 Segundo Cerebro - Steve</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+        }
+        .header {
+            background: #16213e;
+            padding: 20px;
+            border-bottom: 2px solid #e94560;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 1.5em; }
+        .btn {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+        .btn:hover { background: #ff6b6b; }
+        .container {
+            display: flex;
+            min-height: calc(100vh - 80px);
+        }
+        .sidebar {
+            width: 250px;
+            background: #16213e;
+            padding: 20px;
+            border-right: 1px solid #0f3460;
+        }
+        .sidebar h3 {
+            color: #e94560;
+            margin-bottom: 15px;
+            font-size: 0.9em;
+            text-transform: uppercase;
+        }
+        .folder {
+            padding: 10px 15px;
+            margin: 5px 0;
+            border-radius: 5px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.2s;
+        }
+        .folder:hover { background: #0f3460; }
+        .folder.active { background: #e94560; }
+        .folder-count {
+            background: rgba(255,255,255,0.1);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.8em;
+        }
+        .main {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        .notes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .note-card {
+            background: #16213e;
+            border-radius: 10px;
+            padding: 20px;
+            border: 1px solid #0f3460;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .note-card:hover {
+            transform: translateY(-3px);
+            border-color: #e94560;
+        }
+        .note-card h4 { margin-bottom: 10px; color: #e94560; }
+        .note-card p { font-size: 0.9em; color: #aaa; line-height: 1.6; }
+        .note-card .meta {
+            margin-top: 15px;
+            font-size: 0.75em;
+            color: #666;
+        }
+        .add-note-btn {
+            background: transparent;
+            border: 2px dashed #0f3460;
+            color: #666;
+            border-radius: 10px;
+            padding: 40px;
+            cursor: pointer;
+            text-align: center;
+            font-size: 1em;
+            transition: all 0.2s;
+        }
+        .add-note-btn:hover {
+            border-color: #e94560;
+            color: #e94560;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: #16213e;
+            padding: 30px;
+            border-radius: 10px;
+            width: 500px;
+            max-width: 90%;
+        }
+        .modal-content h2 { margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-size: 0.9em; }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 10px;
+            background: #0f3460;
+            border: 1px solid #1a1a2e;
+            border-radius: 5px;
+            color: white;
+            font-size: 1em;
+        }
+        .form-group textarea { min-height: 150px; resize: vertical; }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+        .btn-secondary { background: #0f3460; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🧠 Segundo Cerebro de Steve</h1>
+        <button class="btn" onclick="openModal()">+ Nueva Nota</button>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <h3>📁 Carpetas</h3>
+            <div class="folder active" onclick="selectFolder('bandeja-entrada')">
+                📥 Bandeja de Entrada <span class="folder-count" id="count-bandeja-entrada">0</span>
+            </div>
+            <div class="folder" onclick="selectFolder('ideas')">
+                💡 Ideas <span class="folder-count" id="count-ideas">0</span>
+            </div>
+            <div class="folder" onclick="selectFolder('investigacion')">
+                🔬 Investigación <span class="folder-count" id="count-investigacion">0</span>
+            </div>
+            <div class="folder" onclick="selectFolder('proyectos')">
+                🚀 Proyectos <span class="folder-count" id="count-proyectos">0</span>
+            </div>
+            <div class="folder" onclick="selectFolder('twitter-threads')">
+                🐦 Twitter/Threads <span class="folder-count" id="count-twitter-threads">0</span>
+            </div>
+            <div class="folder" onclick="selectFolder('contenido')">
+                📝 Contenido <span class="folder-count" id="count-contenido">0</span>
+            </div>
+            <div class="folder" onclick="selectFolder('luma')">
+                🤖 Luma AI <span class="folder-count" id="count-luma">0</span>
+            </div>
+        </div>
+
+        <div class="main">
+            <h2 id="folder-title" style="margin-bottom: 20px;">📥 Bandeja de Entrada</h2>
+            <div class="notes-grid" id="notes-grid">
+                <!-- Notas se cargan aquí -->
+            </div>
+            <button class="add-note-btn" onclick="openModal()">
+                + Agregar nueva nota a esta carpeta
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <h2>🆕 Nueva Nota</h2>
+            <div class="form-group">
+                <label>Título</label>
+                <input type="text" id="note-title" placeholder="Ej: Nueva idea para Luma...">
+            </div>
+            <div class="form-group">
+                <label>Contenido</label>
+                <textarea id="note-content" placeholder="Escribí tu idea aquí..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>Guardar en</label>
+                <select id="note-folder">
+                    <option value="bandeja-entrada">📥 Bandeja de Entrada</option>
+                    <option value="ideas">💡 Ideas</option>
+                    <option value="investigacion">🔬 Investigación</option>
+                    <option value="proyectos">🚀 Proyectos</option>
+                    <option value="twitter-threads">🐦 Twitter/Threads</option>
+                    <option value="contenido">📝 Contenido</option>
+                    <option value="luma">🤖 Luma AI</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+                <button class="btn" onclick="saveNote()">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============= DATA =============
+        const folders = {
+            'bandeja-entrada': [],
+            'ideas': [],
+            'investigacion': [],
+            'proyectos': [],
+            'twitter-threads': [],
+            'contenido': [],
+            'luma': []
+        };
+
+        let currentFolder = 'bandeja-entrada';
+
+        // ============= INIT =============
+        function loadData() {
+            const saved = localStorage.getItem('segundo_cerebro_data');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                Object.keys(parsed).forEach(key => {
+                    if (folders[key]) folders[key] = parsed[key];
+                });
+            }
+            updateCounts();
+            renderNotes();
+        }
+
+        function saveData() {
+            localStorage.setItem('segundo_cerebro_data', JSON.stringify(folders));
+            updateCounts();
+        }
+
+        // ============= UI =============
+        function updateCounts() {
+            Object.keys(folders).forEach(folder => {
+                const el = document.getElementById(`count-${folder}`);
+                if (el) el.textContent = folders[folder].length;
+            });
+        }
+
+        function selectFolder(folder) {
+            currentFolder = folder;
+            document.querySelectorAll('.folder').forEach(f => f.classList.remove('active'));
+            event.target.closest('.folder').classList.add('active');
+            
+            const titles = {
+                'bandeja-entrada': '📥 Bandeja de Entrada',
+                'ideas': '💡 Ideas',
+                'investigacion': '🔬 Investigación',
+                'proyectos': '🚀 Proyectos',
+                'twitter-threads': '🐦 Twitter/Threads',
+                'contenido': '📝 Contenido',
+                'luma': '🤖 Luma AI'
+            };
+            document.getElementById('folder-title').textContent = titles[folder];
+            renderNotes();
+        }
+
+        function renderNotes() {
+            const grid = document.getElementById('notes-grid');
+            const notes = folders[currentFolder] || [];
+            
+            if (notes.length === 0) {
+                grid.innerHTML = '<p style="color: #666; text-align: center; padding: 40px;">Sin notas en esta carpeta</p>';
+                return;
+            }
+            
+            grid.innerHTML = notes.map((note, index) => `
+                <div class="note-card">
+                    <h4>${escapeHtml(note.title)}</h4>
+                    <p>${escapeHtml(note.content)}</p>
+                    <div class="meta">
+                        ${note.date} 
+                        <button onclick="deleteNote(${index})" style="float:right; background:none; border:none; color:#e94560; cursor:pointer;">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ============= MODAL =============
+        function openModal() {
+            document.getElementById('modal').classList.add('active');
+            document.getElementById('note-folder').value = currentFolder;
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+            document.getElementById('note-title').value = '';
+            document.getElementById('note-content').value = '';
+        }
+
+        function saveNote() {
+            const title = document.getElementById('note-title').value.trim();
+            const content = document.getElementById('note-content').value.trim();
+            const folder = document.getElementById('note-folder').value;
+            
+            if (!title) {
+                alert('Por favor ingresa un título');
+                return;
+            }
+            
+            const note = {
+                title,
+                content,
+                date: new Date().toLocaleDateString('es-AR')
+            };
+            
+            folders[folder].unshift(note);
+            saveData();
+            closeModal();
+            
+            if (folder === currentFolder) {
+                renderNotes();
+            }
+        }
+
+        function deleteNote(index) {
+            if (confirm('¿Eliminar esta nota?')) {
+                folders[currentFolder].splice(index, 1);
+                saveData();
+                renderNotes();
+            }
+        }
+
+        // Close modal on outside click
+        document.getElementById('modal').addEventListener('click', e => {
+            if (e.target.id === 'modal') closeModal();
+        });
+
+        // Init
+        loadData();
+    </script>
+</body>
+</html>
